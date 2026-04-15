@@ -1,0 +1,368 @@
+<\!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IG 실시간 대시보드 - FEURA</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/recharts@2.10.0/dist/Recharts.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+        }
+
+        .dashboard-container {
+            background: linear-gradient(to bottom right, rgba(249,250,251,1), rgba(243,232,255,1), rgba(253,242,248,1));
+        }
+
+        .kpi-card {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
+            transition: box-shadow 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            box-shadow: 0 4px 6px 0 rgba(0,0,0,0.1);
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
+        }
+
+        .metric-value {
+            font-size: 1.875rem;
+            font-weight: bold;
+            color: #111827;
+            margin: 0.5rem 0;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 0.25rem;
+        }
+
+        .trend-badge {
+            display: flex;
+            align-items: center;
+            font-size: 0.875rem;
+            color: #16a34a;
+            font-weight: 500;
+            margin-top: 1rem;
+        }
+
+        .icon-badge {
+            padding: 0.75rem;
+            background: linear-gradient(to bottom right, rgba(243,232,255,1), rgba(253,242,248,1));
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-section {
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 2rem 0;
+        }
+
+        .algorithm-section {
+            background: linear-gradient(to bottom right, rgba(243,232,255,1), rgba(253,242,248,1));
+            border-radius: 0.5rem;
+            padding: 2rem;
+            border: 1px solid rgba(215,165,212,0.5);
+        }
+
+        .insight-box {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        .competitor-item {
+            background: #f9fafb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        .color-dot {
+            width: 0.75rem;
+            height: 0.75rem;
+            border-radius: 9999px;
+            display: inline-block;
+            margin-right: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Mock 데이터
+        const myBrand = {
+            name: 'FEURA',
+            followers: 45230,
+            followersChange: 2.4,
+            engagement: 8.7,
+            engagementChange: 0.8,
+            avgComments: 1240,
+            avgCommentsChange: 5.2,
+            avgLikes: 2890,
+            avgLikesChange: 3.1,
+        };
+
+        const competitors = [
+            {
+                id: 1,
+                name: '경쟁사 A',
+                followers: 68500,
+                engagement: 6.2,
+                avgComments: 980,
+                avgLikes: 2100,
+                topPostTime: '19:30',
+                color: '#D4A5D4'
+            },
+            {
+                id: 2,
+                name: '경쟁사 B',
+                followers: 52100,
+                engagement: 7.5,
+                avgComments: 1100,
+                avgLikes: 2450,
+                topPostTime: '20:00',
+                color: '#C9A8D8'
+            },
+            {
+                id: 3,
+                name: '경쟁사 C',
+                followers: 38900,
+                engagement: 9.1,
+                avgComments: 1350,
+                avgLikes: 2950,
+                topPostTime: '18:00',
+                color: '#B8AFDB'
+            },
+        ];
+
+        // 시간대별 포스팅 데이터
+        const postingTimeData = [
+            { time: '06:00', 'FEURA': 2, '경쟁사 A': 1, '경쟁사 B': 0, '경쟁사 C': 2 },
+            { time: '09:00', 'FEURA': 4, '경쟁사 A': 3, '경쟁사 B': 2, '경쟁사 C': 1 },
+            { time: '12:00', 'FEURA': 6, '경쟁사 A': 5, '경쟁사 B': 7, '경쟁사 C': 4 },
+            { time: '15:00', 'FEURA': 5, '경쟁사 A': 4, '경쟁사 B': 3, '경쟁사 C': 5 },
+            { time: '18:00', 'FEURA': 8, '경쟁사 A': 6, '경쟁사 B': 5, '경쟁사 C': 8 },
+            { time: '19:30', 'FEURA': 7, '경쟁사 A': 9, '경쟁사 B': 4, '경쟁사 C': 3 },
+            { time: '20:00', 'FEURA': 6, '경쟁사 A': 7, '경쟁사 B': 8, '경쟁사 C': 2 },
+            { time: '21:00', 'FEURA': 4, '경쟁사 A': 3, '경쟁사 B': 5, '경쟁사 C': 1 },
+        ];
+
+        // 주간 참여도 데이터
+        const weeklyEngagementData = [
+            { day: '월', FEURA: 8.2, avg: 7.5 },
+            { day: '화', FEURA: 8.9, avg: 7.2 },
+            { day: '수', FEURA: 8.1, avg: 7.8 },
+            { day: '목', FEURA: 9.3, avg: 7.1 },
+            { day: '금', FEURA: 8.7, avg: 7.9 },
+            { day: '토', FEURA: 9.5, avg: 8.1 },
+            { day: '일', FEURA: 8.6, avg: 7.6 },
+        ];
+
+        function MetricCard({ title, value, change, unit = '' }) {
+            return (
+                <div className="kpi-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+                        <div>
+                            <p className="metric-label">{title}</p>
+                            <p className="metric-value">{value.toLocaleString()}{unit}</p>
+                        </div>
+                        <div className="icon-badge">
+                            <span style={{ fontSize: '1.5rem' }}>📊</span>
+                        </div>
+                    </div>
+                    <div className="trend-badge">
+                        <span style={{ color: '#22c55e' }}>📈</span>
+                        <span style={{ marginLeft: '0.25rem', color: '#16a34a' }}>{change > 0 ? '+' : ''}{change}%</span>
+                        <span style={{ marginLeft: '0.25rem', color: '#9ca3af' }}>전주 대비</span>
+                    </div>
+                </div>
+            );
+        }
+
+        function Dashboard() {
+            const [currentTime, setCurrentTime] = useState(new Date());
+
+            useEffect(() => {
+                const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            return (
+                <div className="dashboard-container" style={{ minHeight: '100vh' }}>
+                    {/* 헤더 */}
+                    <div className="header-section">
+                        <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                                <h1 style={{ fontSize: '2.25rem', fontWeight: 'bold', color: '#111827', marginBottom: '0.5rem' }}>IG 실시간 대시보드</h1>
+                                <p style={{ color: '#6b7280' }}>FEURA 브랜드 성과 및 경쟁 분석</p>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                                <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>마지막 업데이트</p>
+                                <p style={{ fontSize: '1.125rem', fontWeight: '600', color: '#111827' }}>
+                                    {currentTime.toLocaleString('ko-KR', { 
+                                        month: '2-digit', 
+                                        day: '2-digit', 
+                                        hour: '2-digit', 
+                                        minute: '2-digit',
+                                        second: '2-digit'
+                                    })}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 메인 콘텐츠 */}
+                    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '2.5rem 1.5rem' }}>
+                        {/* 주요 KPI 섹션 */}
+                        <section style={{ marginBottom: '2.5rem' }}>
+                            <h2 style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#111827', marginBottom: '1.5rem' }}>FEURA 성과 현황</h2>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
+                                <MetricCard title="팔로워" value={myBrand.followers} change={myBrand.followersChange} />
+                                <MetricCard title="참여율" value={myBrand.engagement} change={myBrand.engagementChange} unit="%" />
+                                <MetricCard title="평균 댓글 수" value={myBrand.avgComments} change={myBrand.avgCommentsChange} />
+                                <MetricCard title="평균 좋아요" value={myBrand.avgLikes} change={myBrand.avgLikesChange} />
+                            </div>
+                        </section>
+
+                        {/* 경쟁사 정보 카드 */}
+                        <section style={{ marginBottom: '2.5rem' }}>
+                            <h2 style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#111827', marginBottom: '1.5rem' }}>경쟁사 분석</h2>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+                                {competitors.map((comp, idx) => (
+                                    <div key={idx} className="competitor-item">
+                                        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
+                                            <div className="color-dot" style={{ backgroundColor: comp.color }} />
+                                            <h3 style={{ fontWeight: '600', color: '#111827', fontSize: '1.125rem' }}>{comp.name}</h3>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                                            <div>
+                                                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>팔로워</p>
+                                                <p style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem' }}>{comp.followers.toLocaleString()}</p>
+                                            </div>
+                                            <div>
+                                                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>참여율</p>
+                                                <p style={{ fontWeight: '600', color: '#111827', fontSize: '1.25rem' }}>{comp.engagement}%</p>
+                                            </div>
+                                            <div>
+                                                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>평균 댓글</p>
+                                                <p style={{ fontWeight: '600', color: '#111827' }}>{comp.avgComments.toLocaleString()}</p>
+                                            </div>
+                                            <div>
+                                                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>최적 시간</p>
+                                                <p style={{ fontWeight: '600', color: '#111827' }}>{comp.topPostTime}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+
+                        {/* 알고리즘 분석 섹션 */}
+                        <section className="algorithm-section">
+                            <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#111827', marginBottom: '1.5rem', display: 'flex', alignItems: 'center' }}>
+                                <span style={{ marginRight: '0.5rem', fontSize: '1.5rem' }}>🎯</span>
+                                알고리즘 성과 분석
+                            </h3>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
+                                <div className="insight-box">
+                                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginBottom: '0.5rem' }}>최적 포스팅 시간대</p>
+                                    <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#7c3aed', marginBottom: '0.5rem' }}>오후 6시 - 8시</p>
+                                    <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>평균 참여율 9.2% (경쟁사 평균 대비 +2.1%)</p>
+                                </div>
+                                <div className="insight-box">
+                                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginBottom: '0.5rem' }}>금주 최고 성과물</p>
+                                    <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#db2777', marginBottom: '0.5rem' }}>1,890 좋아요</p>
+                                    <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>금토일 콘텐츠 참여도 +35%</p>
+                                </div>
+                                <div className="insight-box">
+                                    <p style={{ color: '#6b7280', fontSize: '0.875rem', marginBottom: '0.5rem' }}>주간 성장률</p>
+                                    <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#7c3aed', marginBottom: '0.5rem' }}>+2.4%</p>
+                                    <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>팔로워 수 1,088명 증가</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 시간대별 포스팅 데이터 테이블 */}
+                        <section style={{ marginTop: '2.5rem' }}>
+                            <div className="chart-card">
+                                <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#111827', marginBottom: '1.5rem' }}>경쟁사 업로드 시간대 분석</h3>
+                                <div style={{ overflowX: 'auto' }}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ backgroundColor: '#f3f4f6', borderBottom: '1px solid #e5e7eb' }}>
+                                                <th style={{ padding: '0.75rem', textAlign: 'left', fontWeight: '600', color: '#6b7280' }}>시간대</th>
+                                                <th style={{ padding: '0.75rem', textAlign: 'center', fontWeight: '600', color: '#111827' }}>FEURA</th>
+                                                <th style={{ padding: '0.75rem', textAlign: 'center', fontWeight: '600', color: '#111827' }}>경쟁사 A</th>
+                                                <th style={{ padding: '0.75rem', textAlign: 'center', fontWeight: '600', color: '#111827' }}>경쟁사 B</th>
+                                                <th style={{ padding: '0.75rem', textAlign: 'center', fontWeight: '600', color: '#111827' }}>경쟁사 C</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {postingTimeData.map((row, idx) => (
+                                                <tr key={idx} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                                                    <td style={{ padding: '0.75rem', fontWeight: '500', color: '#111827' }}>{row.time}</td>
+                                                    <td style={{ padding: '0.75rem', textAlign: 'center', color: '#111827', fontWeight: '600', backgroundColor: '#f0f4ff' }}>{row.FEURA}</td>
+                                                    <td style={{ padding: '0.75rem', textAlign: 'center', color: '#111827' }}>{row['경쟁사 A']}</td>
+                                                    <td style={{ padding: '0.75rem', textAlign: 'center', color: '#111827' }}>{row['경쟁사 B']}</td>
+                                                    <td style={{ padding: '0.75rem', textAlign: 'center', color: '#111827' }}>{row['경쟁사 C']}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 주간 참여도 데이터 */}
+                        <section style={{ marginTop: '2.5rem' }}>
+                            <div className="chart-card">
+                                <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', color: '#111827', marginBottom: '1.5rem' }}>주간 참여도 추이</h3>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.75rem' }}>
+                                    {weeklyEngagementData.map((row, idx) => (
+                                        <div key={idx} style={{ textAlign: 'center', padding: '1rem', backgroundColor: '#f9fafb', borderRadius: '0.375rem', border: '1px solid #e5e7eb' }}>
+                                            <p style={{ fontSize: '0.875rem', fontWeight: '600', color: '#111827', marginBottom: '0.5rem' }}>{row.day}</p>
+                                            <p style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#8b7f9d', marginBottom: '0.25rem' }}>{row.FEURA}%</p>
+                                            <p style={{ fontSize: '0.75rem', color: '#6b7280' }}>평균: {row.avg}%</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<Dashboard />);
+    </script>
+</body>
+</html>

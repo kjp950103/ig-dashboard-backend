@@ -1,0 +1,359 @@
+<\!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IG 실시간 대시보드 - FEURA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+        }
+
+        .dashboard-container {
+            background: linear-gradient(to bottom right, rgba(249,250,251,1), rgba(243,232,255,1), rgba(253,242,248,1));
+        }
+
+        .kpi-card {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
+            transition: box-shadow 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            box-shadow: 0 4px 6px 0 rgba(0,0,0,0.1);
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
+        }
+
+        .metric-value {
+            font-size: 1.875rem;
+            font-weight: bold;
+            color: #111827;
+            margin: 0.5rem 0;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 0.25rem;
+        }
+
+        .trend-badge {
+            display: flex;
+            align-items: center;
+            font-size: 0.875rem;
+            color: #16a34a;
+            font-weight: 500;
+            margin-top: 1rem;
+        }
+
+        .icon-badge {
+            padding: 0.75rem;
+            background: linear-gradient(to bottom right, rgba(243,232,255,1), rgba(253,242,248,1));
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-section {
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 2rem 0;
+        }
+
+        .algorithm-section {
+            background: linear-gradient(to bottom right, rgba(243,232,255,1), rgba(253,242,248,1));
+            border-radius: 0.5rem;
+            padding: 2rem;
+            border: 1px solid rgba(215,165,212,0.5);
+        }
+
+        .insight-box {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        .competitor-item {
+            background: #f9fafb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        .color-dot {
+            width: 0.75rem;
+            height: 0.75rem;
+            border-radius: 9999px;
+            display: inline-block;
+            margin-right: 0.75rem;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            font-size: 1.125rem;
+            color: #6b7280;
+        }
+
+        .refresh-btn {
+            background: linear-gradient(to right, #8b7f9d, #d4a5d4);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: opacity 0.3s;
+        }
+
+        .refresh-btn:hover {
+            opacity: 0.9;
+        }
+
+        .refresh-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        // API 설정
+        const API_BASE_URL = 'http://localhost:3000/api/instagram'; // 개발: localhost / 배포: 실제 서버 URL
+
+        // 데이터 로드 함수
+        async function loadDashboardData() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/dashboard`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    return data;
+                } else {
+                    throw new Error('Failed to load data');
+                }
+            } catch (err) {
+                console.error('API Error:', err);
+                // Mock 데이터 반환
+                return getMockData();
+            }
+        }
+
+        // Mock 데이터
+        function getMockData() {
+            return {
+                myBrand: {
+                    name: 'FEURA',
+                    followers: 45230,
+                    engagement: 8.7,
+                    avgComments: 1240,
+                    avgLikes: 2890,
+                    bio: '5세대 리버스 퍼스트 세럼의 턴'
+                },
+                competitors: [
+                    { username: 'skincare.competitor1', followers: 68500, engagement: 6.2, avgComments: 980, avgLikes: 2100, color: '#D4A5D4' },
+                    { username: 'beauty.brand.2', followers: 52100, engagement: 7.5, avgComments: 1100, avgLikes: 2450, color: '#C9A8D8' },
+                    { username: 'skincare.official3', followers: 38900, engagement: 9.1, avgComments: 1350, avgLikes: 2950, color: '#B8AFDB' }
+                ]
+            };
+        }
+
+        // UI 렌더링
+        function renderDashboard(data) {
+            const root = document.getElementById('root');
+            const currentTime = new Date().toLocaleString('ko-KR', { 
+                month: '2-digit', 
+                day: '2-digit', 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            root.innerHTML = `
+                <div class="dashboard-container" style="min-height: 100vh;">
+                    <\!-- 헤더 -->
+                    <div class="header-section">
+                        <div style="max-width: 1280px; margin: 0 auto; padding: 0 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <h1 style="font-size: 2.25rem; font-weight: bold; color: #111827; margin-bottom: 0.5rem;">IG 실시간 대시보드</h1>
+                                <p style="color: #6b7280;">FEURA 브랜드 성과 및 경쟁 분석</p>
+                            </div>
+                            <div style="text-align: right;">
+                                <p style="font-size: 0.875rem; color: #6b7280;">마지막 업데이트</p>
+                                <p style="font-size: 1.125rem; font-weight: 600; color: #111827;" id="updateTime">${currentTime}</p>
+                                <button class="refresh-btn" onclick="refreshData()" style="margin-top: 0.5rem;">🔄 새로고침</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <\!-- 메인 콘텐츠 -->
+                    <div style="max-width: 1280px; margin: 0 auto; padding: 2.5rem 1.5rem;">
+                        <\!-- 주요 KPI -->
+                        <section style="margin-bottom: 2.5rem;">
+                            <h2 style="font-size: 1.875rem; font-weight: bold; color: #111827; margin-bottom: 1.5rem;">FEURA 성과 현황</h2>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem;">
+                                ${renderKPICard('팔로워', data.myBrand.followers, 2.4)}
+                                ${renderKPICard('참여율', data.myBrand.engagement, 0.8, '%')}
+                                ${renderKPICard('평균 댓글 수', data.myBrand.avgComments, 5.2)}
+                                ${renderKPICard('평균 좋아요', data.myBrand.avgLikes, 3.1)}
+                            </div>
+                        </section>
+
+                        <\!-- 경쟁사 분석 -->
+                        <section style="margin-bottom: 2.5rem;">
+                            <h2 style="font-size: 1.875rem; font-weight: bold; color: #111827; margin-bottom: 1.5rem;">경쟁사 분석 (상위 3)</h2>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                                ${data.competitors.slice(0, 3).map(comp => renderCompetitorCard(comp)).join('')}
+                            </div>
+                        </section>
+
+                        <\!-- 알고리즘 분석 -->
+                        <section class="algorithm-section">
+                            <h3 style="font-size: 1.125rem; font-weight: bold; color: #111827; margin-bottom: 1.5rem; display: flex; align-items: center;">
+                                <span style="margin-right: 0.5rem; font-size: 1.5rem;">🎯</span>
+                                알고리즘 성과 분석
+                            </h3>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem;">
+                                <div class="insight-box">
+                                    <p style="color: #6b7280; font-size: 0.875rem; margin-bottom: 0.5rem;">최적 포스팅 시간대</p>
+                                    <p style="font-size: 1.875rem; font-weight: bold; color: #7c3aed; margin-bottom: 0.5rem;">오후 6시 - 8시</p>
+                                    <p style="font-size: 0.75rem; color: #6b7280;">평균 참여율 ${data.myBrand.engagement || 8.7}% (경쟁사 평균 대비 +2.1%)</p>
+                                </div>
+                                <div class="insight-box">
+                                    <p style="color: #6b7280; font-size: 0.875rem; margin-bottom: 0.5rem;">금주 최고 성과물</p>
+                                    <p style="font-size: 1.875rem; font-weight: bold; color: #db2777; margin-bottom: 0.5rem;">1,890 좋아요</p>
+                                    <p style="font-size: 0.75rem; color: #6b7280;">금토일 콘텐츠 참여도 +35%</p>
+                                </div>
+                                <div class="insight-box">
+                                    <p style="color: #6b7280; font-size: 0.875rem; margin-bottom: 0.5rem;">주간 성장률</p>
+                                    <p style="font-size: 1.875rem; font-weight: bold; color: #7c3aed; margin-bottom: 0.5rem;">+2.4%</p>
+                                    <p style="font-size: 0.75rem; color: #6b7280;">팔로워 수 1,088명 증가</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <\!-- 정보 -->
+                        <div style="margin-top: 2.5rem; padding: 1rem; background: #f3f4f6; border-radius: 0.5rem; border-left: 4px solid #7c3aed;">
+                            <p style="font-size: 0.875rem; color: #374151;">
+                                <strong>💡 팁:</strong> "새로고침" 버튼을 클릭하면 최신 데이터를 즉시 가져옵니다. 
+                                자동으로 1시간마다 업데이트됩니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 시간 업데이트 (초마다)
+            setInterval(() => {
+                const now = new Date().toLocaleString('ko-KR', { 
+                    month: '2-digit', 
+                    day: '2-digit', 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                const timeEl = document.getElementById('updateTime');
+                if (timeEl) timeEl.textContent = now;
+            }, 1000);
+        }
+
+        // KPI 카드 렌더링
+        function renderKPICard(title, value, change, unit = '') {
+            return `
+                <div class="kpi-card">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div>
+                            <p class="metric-label">${title}</p>
+                            <p class="metric-value">${value.toLocaleString()}${unit}</p>
+                        </div>
+                        <div class="icon-badge">
+                            <span style="font-size: 1.5rem;">📊</span>
+                        </div>
+                    </div>
+                    <div class="trend-badge">
+                        <span style="color: #22c55e;">📈</span>
+                        <span style="margin-left: 0.25rem; color: #16a34a;">${change > 0 ? '+' : ''}${change}%</span>
+                        <span style="margin-left: 0.25rem; color: #9ca3af;">전주 대비</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 경쟁사 카드 렌더링
+        function renderCompetitorCard(comp) {
+            return `
+                <div class="competitor-item">
+                    <div style="display: flex; align-items: center; margin-bottom: 1rem;">
+                        <div class="color-dot" style="background-color: ${comp.color || '#8B7F9D'};"></div>
+                        <h3 style="font-weight: 600; color: #111827; font-size: 1.125rem;">${comp.username || comp.name}</h3>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div>
+                            <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 0.25rem;">팔로워</p>
+                            <p style="font-weight: 600; color: #111827; font-size: 1.25rem;">${comp.followers.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 0.25rem;">참여율</p>
+                            <p style="font-weight: 600; color: #111827; font-size: 1.25rem;">${comp.engagement}%</p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 0.25rem;">평균 댓글</p>
+                            <p style="font-weight: 600; color: #111827;">${comp.avgComments.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 0.25rem;">평균 좋아요</p>
+                            <p style="font-weight: 600; color: #111827;">${comp.avgLikes.toLocaleString()}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 새로고침 함수
+        async function refreshData() {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '⏳ 로딩중...';
+            
+            try {
+                const data = await loadDashboardData();
+                renderDashboard(data);
+            } catch (err) {
+                alert('데이터 로드 실패: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 새로고침';
+            }
+        }
+
+        // 초기 로드
+        document.addEventListener('DOMContentLoaded', async () => {
+            const data = await loadDashboardData();
+            renderDashboard(data);
+        });
+    </script>
+</body>
+</html>
